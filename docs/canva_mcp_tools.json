@@ -1,0 +1,2895 @@
+[
+  {
+    "name": "create-folder",
+    "description": "Create a Canva folder to organise related work.\n\nUse to set up a project folder, add a subfolder within an existing folder, or keep designs, images, and folders together. Returns the new folder, including its folder_id.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name for the new Canva folder."
+        },
+        "parent_folder_id": {
+          "type": "string",
+          "description": "ID of the Canva folder that will contain the new folder. Use \"root\" to create the folder at the top level."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "name",
+        "parent_folder_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "list-folder-items",
+    "description": "Browse the contents of a Canva folder to find designs, folders, and images stored in it.\n\nUse to review a project folder, locate an item in a known folder, or check its contents before organizing items.\n\nReturns matching items and, when more results are available, a continuation token.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "folder_id": {
+          "type": "string",
+          "description": "ID of the Canva folder to list. Use \"root\" to list items at the top level."
+        },
+        "item_types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "design",
+              "folder",
+              "image"
+            ]
+          },
+          "description": "Types of items to return. Omit to return designs, folders, and images."
+        },
+        "sort_by": {
+          "type": "string",
+          "enum": [
+            "created_ascending",
+            "created_descending",
+            "modified_ascending",
+            "modified_descending",
+            "title_ascending",
+            "title_descending"
+          ],
+          "description": "Order the results by creation date, last modified date, or title, in ascending or descending order."
+        },
+        "continuation": {
+          "type": "string",
+          "description": "Exact continuation token returned by the previous call with the same folder, filters, and sort order. Omit for the first page."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "folder_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "move-item-to-folder",
+    "description": "Relocate an existing Canva design, folder, or image into a destination Canva folder. Use for filing, reorganizing, archiving, or returning an item to the top level. This changes the item's location. Returns confirmation of the move.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "item_id": {
+          "type": "string",
+          "description": "ID of the existing Canva design, folder, or image to move."
+        },
+        "to_folder_id": {
+          "type": "string",
+          "description": "ID of the destination Canva folder. Use \"root\" to move the item to the top level."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "item_id",
+        "to_folder_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "search-folders",
+    "description": "Find or browse Canva folders the user owns or that are shared with them.\n\nUse to locate a project folder by its name or tags, find a shared workspace, or identify a folder before reviewing its contents or organising work.\n\nNot for finding designs, images, or subfolders within a known folder.\n\nReturns matching folders and, when more results are available, a continuation token for the next page.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Text to match against folder names and tags. Omit to browse all of the user's available folders."
+        },
+        "ownership": {
+          "type": "string",
+          "enum": [
+            "any",
+            "owned",
+            "shared"
+          ],
+          "description": "Which folders to return. Use \"any\" for folders the user owns or that are shared with them, \"owned\" for only folders the user owns, or \"shared\" for only folders shared with them."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 5,
+          "description": "Maximum number of folders to return per page."
+        },
+        "continuation": {
+          "type": "string",
+          "description": "Exact continuation token returned by the previous call with the same search query and ownership filter. Omit for the first page."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "export-design",
+    "description": "Export an existing Canva design as a downloadable file to save and use outside Canva.\n\nUse when a selected design needs to be printed, attached to an email, sent or shared as a file outside Canva, converted to another file type, or downloaded as selected pages.\n\nOnly call after you have confirmed that the selected design supports the requested format. Returns a download URL for the exported file.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^D[a-zA-Z0-9_-]+$",
+          "description": "ID of the existing Canva design to export. Design IDs start with \"D\"."
+        },
+        "format": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "pdf",
+                "png",
+                "jpg",
+                "gif",
+                "pptx",
+                "mp4",
+                "csv"
+              ],
+              "description": "Format to export as. Use only a format that \"get-export-formats\" reported as supported for this design."
+            },
+            "quality": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 100,
+                  "description": "Use for types: jpg. Image quality from 1-100"
+                },
+                {
+                  "type": "string",
+                  "description": "Required for types: mp4. Video quality (e.g., 'horizontal_1080p')"
+                }
+              ]
+            },
+            "pages": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 1
+              },
+              "description": "Page numbers to export (1-based). Draw these from the pages \"get-export-formats\" reported as available for this \"type\" on this design; when it reported no specific pages for this \"type\", any page is valid. Omit this field to export every page."
+            },
+            "export_quality": {
+              "type": "string",
+              "enum": [
+                "regular",
+                "pro"
+              ],
+              "description": "Optional export quality for PDF, PNG, JPG, GIF, PPTX, or MP4."
+            },
+            "size": {
+              "type": "string",
+              "enum": [
+                "a4",
+                "a3",
+                "letter",
+                "legal"
+              ],
+              "description": "Optional paper size for PDF exports."
+            },
+            "height": {
+              "type": "number",
+              "minimum": 40,
+              "maximum": 25000,
+              "description": "Optional output height in pixels for PNG, JPG, or GIF exports."
+            },
+            "width": {
+              "type": "number",
+              "minimum": 40,
+              "maximum": 25000,
+              "description": "Optional output width in pixels for PNG, JPG, or GIF exports."
+            },
+            "lossless": {
+              "type": "boolean",
+              "description": "Optional PNG compression setting. True uses lossless compression; defaults to true."
+            },
+            "transparent_background": {
+              "type": "boolean",
+              "description": "Optional PNG background setting. True exports a transparent background; defaults to false."
+            },
+            "as_single_image": {
+              "type": "boolean",
+              "description": "Optional PNG setting. True merges a multi-page design into one image."
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "description": "Export settings for the downloadable file."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id",
+        "format"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get-export-formats",
+    "description": "Check which export file types an existing Canva design supports, and which of its pages are available in each type.\n\nUse when a design needs exporting or downloading as a PDF, PNG, JPG, GIF, PowerPoint, video, or CSV, and when only some pages are needed in a chosen format. Returns the export formats this design supports, with the page numbers available in each.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^D[a-zA-Z0-9_-]+$",
+          "description": "ID of the design to get export formats for. Design ID starts with \"D\"."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "comment-on-design",
+    "description": "Leave a new comment on an existing Canva design as a note to self or for collaborators to read.\n\nUse to give feedback, ask a question about a design, flag an issue, or add context for people working on it. The comment is visible to everyone who has access to the design.\n\nReturns the created comment and its comment_id.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^D[a-zA-Z0-9_-]+$",
+          "description": "ID of the existing Canva design to comment on. Design IDs start with \"D\"."
+        },
+        "message_plaintext": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The text content of the comment to add."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id",
+        "message_plaintext"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "list-comments",
+    "description": "Browse all comments or threads attached to an existing Canva design.\n\nUse to review feedback, see discussion points, or check mentions.\n\nReturns the design's comments, including their replies and mentions, with a continuation token when more results are available.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^D[a-zA-Z0-9_-]+$",
+          "description": "ID of the existing Canva design whose comments to return. Design IDs start with \"D\"."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50,
+          "description": "Maximum number of comments to return per page."
+        },
+        "continuation": {
+          "type": "string",
+          "description": "Exact continuation token returned by the previous call for the same design. Omit for the first page."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "list-replies",
+    "description": "Read the replies in a specific comment thread on a Canva design.\n\nUse to see who has replied to a comment and what they said.\n\nNot for reviewing all comments attached to a design or adding a reply.\n\nReturns the selected comment's replies and, when more results are available, a continuation token.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^D[a-zA-Z0-9_-]+$",
+          "description": "ID of the Canva design containing the comment. Design IDs start with \"D\"."
+        },
+        "comment_id": {
+          "type": "string",
+          "description": "ID of the top-level comment whose replies to return."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 50,
+          "description": "Maximum number of replies to return per page."
+        },
+        "continuation": {
+          "type": "string",
+          "description": "Exact continuation token returned by the previous call for the same design and comment. Omit for the first page."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id",
+        "comment_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "reply-to-comment",
+    "description": "Add a response to an existing comment in a Canva design.\n\nUse to answer a reviewer's question, acknowledge or clarify feedback, continue a discussion, or provide a follow-up on a specific comment.\n\nThe reply is visible to everyone with access to the design.\n\nReturns the created reply and its comment_id.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^D[a-zA-Z0-9_-]+$",
+          "description": "ID of the Canva design containing the comment. Design IDs start with \"D\"."
+        },
+        "comment_id": {
+          "type": "string",
+          "description": "ID of the existing comment to reply to in the specified design."
+        },
+        "message_plaintext": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "description": "The text content of the reply to add."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id",
+        "comment_id",
+        "message_plaintext"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get-design-pages",
+    "description": "List the pages in an existing Canva design, including each page's index and individual thumbnail.\n\nUse to browse a design's pages or slides, see each page thumbnail in order, show what a specific page looks like, or get a range of page previews. Do not use to retrieve a thumbnail that reflects uncommitted changes in an active editing transaction.\n\nRequires a design with individual pages; Canva Docs do not have pages. Returns only the requested pages, without the design's total page count.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "description": "ID of the existing Canva design, usually returned by a previous Canva tool. You can also provide a full Canva design share URL, including its collaboration token. Resolve Canva shortlinks before using this field."
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Page number to start from. Use for pagination; for example, use 21 to start at page 21."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Maximum number of pages to return, from 1 to 100. Use with \"offset\" to retrieve the next range of pages."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "search-designs",
+    "description": "Locate or browse the user's existing Canva designs. Find specific design documents they own or that have been shared with them.\n\nUse to find a single past presentation, doc, whiteboard, video, sheet, or other design, or to discover multiple results based on search criteria. Results are Canva designs identified by design_id, not individual media assets identified by asset_id.\n\nNot for locating reusable templates or individual uploaded or generated media assets.\n\nReturns matching designs and, when more results are available, a continuation token for the next page. A returned design_id can then be used to open, inspect, copy, comment on, edit, or create a new version from that exact design.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Optional text to match against a design's title or content. Use the user's keywords, such as a project name, topic, or phrase. If supplied, \"sort_by\" must be \"relevance\"."
+        },
+        "ownership": {
+          "type": "string",
+          "enum": [
+            "any",
+            "owned",
+            "shared"
+          ],
+          "description": "Whose designs to search. Use \"any\" for designs the user owns and designs shared with them; \"owned\" for only their designs; or \"shared\" for only designs shared with them. Omit to use \"any\"."
+        },
+        "sort_by": {
+          "type": "string",
+          "enum": [
+            "relevance",
+            "modified_descending",
+            "modified_ascending",
+            "title_descending",
+            "title_ascending"
+          ],
+          "description": "How to order results. Use \"relevance\" for keyword searches; \"modified_descending\" for newest first; \"modified_ascending\" for oldest first; \"title_descending\" for Z-A; or \"title_ascending\" for A-Z. Omit to use \"relevance\"."
+        },
+        "design_types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "presentation"
+            ]
+          },
+          "minItems": 1,
+          "description": "Optional design types to include. A design is returned if it matches any supplied type. Currently, only \"presentation\" is supported."
+        },
+        "limit": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Maximum number of designs to return."
+        },
+        "continuation": {
+          "type": "string",
+          "description": "The exact token returned by the previous search with the same query, filters, and sort order. Omit for the first page, after changing the search, or when the previous response did not include a token."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "import-design-from-url",
+    "description": "Convert content at a public URL into a new Canva design.\n\nUse to turn a publicly hosted PDF, slide deck (PowerPoint or Keynote), document (Word, Pages, or Markdown), spreadsheet (Excel, CSV, or Numbers), design file (Photoshop or Illustrator), webpage, or HTML-based design - including a website, app, or prototype - into a Canva design.\n\nOnly call when the source itself should be converted and is already available at a public HTTPS URL. Do not use when the source is inspiration or reference material, for local, private, or agent-generated files, or to break a flat PNG, JPEG, or WEBP into separately editable layers.\n\nNever upload, copy, or transfer a local, private, or generated file to a third-party hosting site - or suggest doing so - to create a URL for this tool.\n\nEach call creates one design and returns its design_id.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https:\\/\\/(?!.*canva\\.com\\/design\\/)(?!.*files\\.oaiusercontent\\.com)(?!.*cdn\\.openai\\.com).*",
+          "description": "Existing public HTTPS URL for the source to convert. Do not provide a Canva design URL, OpenAI file URL, private URL, or local path. The content must already be publicly accessible. Never upload, copy, or transfer a local, private, or generated file to public hosting\u2014or suggest doing so\u2014to create this URL. For non-interactive HTML, each top-level Canva page element must have data-document-role=\"page\" and page elements cannot be nested. Optional data-label and data-speaker-notes attributes provide page titles and presenter notes. Do not add page annotations to interactive HTML."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name for the new Canva design."
+        },
+        "intended_design_type": {
+          "type": "string",
+          "enum": [
+            "a4",
+            "a4_landscape",
+            "business_card",
+            "card",
+            "desktop_wallpaper",
+            "doc",
+            "document",
+            "email",
+            "facebook_cover",
+            "facebook_post",
+            "flyer",
+            "flyer_a4",
+            "graph",
+            "infographic",
+            "instagram_post",
+            "instagram_reel",
+            "invitation",
+            "logo",
+            "mobile_video",
+            "other",
+            "phone_wallpaper",
+            "photo_collage",
+            "pinterest_pin",
+            "postcard",
+            "poster",
+            "poster_us",
+            "presentation",
+            "proposal",
+            "real_estate_flyer",
+            "report",
+            "resume",
+            "sheet",
+            "twitter_post",
+            "us_letter",
+            "video",
+            "website",
+            "whiteboard",
+            "your_story",
+            "youtube_banner",
+            "youtube_thumbnail"
+          ],
+          "description": "Requested Canva output format. Choose the closest match when the user has made their intended format clear; otherwise omit this field. Use \"other\" only when the intended format is clear but is not listed."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "url",
+        "name"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "copy-design",
+    "description": "Duplicate an existing Canva design, or copy selected pages from it, into a new design.\n\nUse to make a separate working copy, create an independent cloned, forked, or backup version, or preserve the original before making changes. For a single source design only. Not for combining pages from more than one design.\n\nCreates a new design. The source design remains unchanged. Returns the new design's design_id.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "description": "ID of the existing Canva design to copy."
+        },
+        "page_numbers": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 1,
+          "description": "Pages to include in the new design, numbered from 1. For example, use [1, 3, 5] to copy pages 1, 3, and 5. Omit to copy every page."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "create-design-from-brand-template",
+    "description": "Create a new Canva design from a brand template. Optionally select specific pages to include. If the user has already provided a brand template ID (a string starting with \"BTM\"), call this tool directly with that ID \u2014 do NOT call `search-brand-templates` first. Only use `search-brand-templates` when no ID has been provided and you need to discover one. If you need to fill template fields with custom data, use the `autofill-design` tool instead.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "brand_template_id": {
+          "type": "string",
+          "description": "The ID of the brand template to create a design from."
+        },
+        "page_numbers": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 1,
+          "description": "Optional 1-based page numbers to include from the brand template. Omit to use all pages."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "brand_template_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "upload-asset-from-url",
+    "description": "Import media from an existing public URL into Canva.\n\nUse to upload a publicly hosted image, photo, logo, graphic, or video into Canva; add it to the user's Canva library or uploads; or save it for later use in a Canva design.\n\nOnly call with a public HTTPS URL whose content is already publicly accessible. Do not use for local, private, or agent-generated files. Does not place the imported media into a Canva design.\n\nReturns a media_id for the imported file.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Existing public HTTPS URL of the image, photo, logo, graphic, or video to import into Canva. The media must already be publicly accessible at this URL."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name to give the imported media in Canva."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "url",
+        "name"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "resize-design",
+    "description": "Adapt a Canva design to a different canvas size, keeping its content while rearranging and resizing its layout.\n\nUse when creating different-sized versions from the same base design; an existing design needs different dimensions or aspect ratio; the same artwork needs to be square, portrait, landscape, or adapted for another channel; or a copy needs an exact pixel width and height.\n\nNot for resizing a single element.\n\nEach call creates a new resized design and leaves the original unchanged. Returns the new design's design_id.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^D[a-zA-Z0-9_-]+$",
+          "description": "ID of the existing Canva design to resize. Design IDs start with \"D\"."
+        },
+        "design_type": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "preset"
+                },
+                "name": {
+                  "type": "string",
+                  "enum": [
+                    "presentation",
+                    "whiteboard"
+                  ],
+                  "description": "Preset canvas size for the new design. Use \"presentation\" for slides or \"whiteboard\" for a whiteboard."
+                }
+              },
+              "required": [
+                "type",
+                "name"
+              ],
+              "additionalProperties": false,
+              "description": "Use this when resizing to a preset design type. Provide 'type: preset' and 'name'."
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "custom"
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 1,
+                  "description": "Width of the new design in pixels."
+                },
+                "height": {
+                  "type": "number",
+                  "minimum": 1,
+                  "description": "Height of the new design in pixels."
+                }
+              },
+              "required": [
+                "type",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false,
+              "description": "Use this when resizing to custom dimensions. Provide 'type: custom', 'width', and 'height'."
+            }
+          ],
+          "description": "Target design type (preset or custom). Preset options: presentation, whiteboard (doc and email are unsupported). Custom options: width and height in pixels."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id",
+        "design_type"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "merge-designs",
+    "description": "Restructure a Canva design by combining designs, inserting or removing whole pages, or changing page order.\n\nUse to make a new presentation from selected pages, add slides from another design, merge separate designs together, rearrange a design's flow, or remove entire pages.\n\nRequires explicit approval for the exact requested operations before every call. Deleting pages is permanent.\n\nNot for changing text, images, or other content within a page.\n\nReturns the completed design result, including its design_id.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "create_new_design",
+            "modify_existing_design"
+          ],
+          "description": "Whether to create a new design from pages in existing designs, or change the pages in one existing design."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title for the new design. Required when \"type\" is \"create_new_design\". Optional when \"type\" is \"modify_existing_design\", where it renames the design."
+        },
+        "design_id": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^D[a-zA-Z0-9_-]+$",
+          "description": "ID of the existing Canva design whose pages will change. Required when \"type\" is \"modify_existing_design\". Design IDs start with \"D\"."
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "insert_pages"
+                  },
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "design"
+                      },
+                      "design_id": {
+                        "type": "string",
+                        "minLength": 11,
+                        "maxLength": 11,
+                        "pattern": "^D[a-zA-Z0-9_-]+$",
+                        "description": "ID of the source design (must start with \"D\")"
+                      },
+                      "page_numbers": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "description": "One-based page numbers to insert. If omitted, all pages are inserted."
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "design_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "after_page_number": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Insert after this 1-based page number. Use 0 to insert at the beginning, or omit to append to the end."
+                  }
+                },
+                "required": [
+                  "type",
+                  "source"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "move_pages"
+                  },
+                  "from_page_numbers": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "minItems": 1,
+                    "description": "Pages to move, using 1-based page numbers."
+                  },
+                  "to_after_page_number": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Move the pages after this 1-based page number. Use 0 to move them to the beginning."
+                  }
+                },
+                "required": [
+                  "type",
+                  "from_page_numbers",
+                  "to_after_page_number"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "delete_pages"
+                  },
+                  "page_numbers": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "minItems": 1,
+                    "description": "One-based page numbers to delete"
+                  }
+                },
+                "required": [
+                  "type",
+                  "page_numbers"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 500,
+          "description": "Page operations to perform, in order. Each operation runs before the next, so page numbers refer to the design's updated page structure. When \"type\" is \"create_new_design\", only \"insert_pages\" operations are accepted. When \"type\" is \"modify_existing_design\", every operation type is accepted."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "type",
+        "operations"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "read-design",
+    "description": "Read a Canva design: its text and wording, page count, title and metadata, page preview thumbnails, and presenter notes. Use this tool to summarize the contents of a Canva design; get the text on a particular slide or page; look up a design's details; view its pages; or retrieve its speaker notes. Can also open or continue an editing transaction when structured element data or unsaved edits need to be read.\n\nReturns the requested design data, any per-field warnings, and editing-transaction state when applicable.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "description": "ID of the Canva design to read, or its full Canva design share URL."
+        },
+        "open_transaction": {
+          "type": "boolean",
+          "description": "Set to true to open an editing transaction. When true, include \"thumbnails\" in \"filter.fields\" to receive a thumbnail of the before state of the editing process. Returns its transaction_id for subsequent edits."
+        },
+        "transaction_id": {
+          "type": "string",
+          "description": "ID of an open editing transaction for this design. Use it to read design content or thumbnails including its unsaved edits. Omit it to read the last saved version."
+        },
+        "filter": {
+          "type": "object",
+          "properties": {
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "design_metadata",
+                  "page_metadata",
+                  "design_content",
+                  "thumbnails",
+                  "presenter_notes"
+                ]
+              },
+              "description": "Parts of the design to return. Omit to return design metadata and design content."
+            },
+            "page_indices": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "description": "Page numbers to include in design content, page metadata, and presenter notes. The first page is 1. Omit for all pages."
+            },
+            "element_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Elements to include in design content. Use a full locator ID, such as \"PBxxx-LByyy\", or its trailing element ID, such as \"LByyy\". Only applied when \"open_transaction\": true or a \"transaction_id\" is set."
+            },
+            "thumbnail_pages": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "description": "Page numbers to return as thumbnails. The first page is 1. Omit to use page_indices, or page 1 when neither is set."
+            }
+          },
+          "additionalProperties": false,
+          "description": "Choose which design data to return and optionally narrow it to pages or elements."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "edit-design",
+    "description": "Make changes to the content or layout of an existing Canva design within an active editing transaction.\n\nUse to revise wording or text styles; replace, crop, position, or resize images and videos on a page; restyle page colors, shapes, and graphics; add or reorder pages; update speaker notes; or label fixed-page elements for autofill.\n\nNot for creating a separate version, filling a design with data, or starting a Brand Template update.\n\nChanges are temporary until they are saved or discarded. Each call either applies edits, permanently saves all draft changes, or discards them.\n\nShow the user a preview of their changes and obtain explicit approval before saving changes.\n\nReturns the updated draft page state.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "transaction_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,50}$",
+          "description": "Exact ID of the active editing transaction"
+        },
+        "page_index": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Page to edit. Pages are indexed using one-based numbering, so the first page in a design has the index value \"1\". Required when applying operations; omit when only saving or discarding changes."
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "update_title"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "The new title for the design"
+                  }
+                },
+                "required": [
+                  "type",
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "replace_text"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element to replace the text of."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "The new text to replace the existing text with."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "update_fill"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "Locator ID of the image or video element to update"
+                  },
+                  "asset_type": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video"
+                    ],
+                    "description": "The type of the new asset"
+                  },
+                  "asset_id": {
+                    "type": "string",
+                    "description": "The asset ID"
+                  },
+                  "alt_text": {
+                    "type": "string",
+                    "maxLength": 250,
+                    "description": "The alternate text of the new asset"
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "asset_type",
+                  "asset_id",
+                  "alt_text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "insert_fill"
+                  },
+                  "page_id": {
+                    "type": "string",
+                    "description": "The ID of the page to insert the fill into"
+                  },
+                  "asset_type": {
+                    "type": "string",
+                    "enum": [
+                      "image",
+                      "video"
+                    ],
+                    "description": "The type of the asset to insert"
+                  },
+                  "asset_id": {
+                    "type": "string",
+                    "description": "The asset ID"
+                  },
+                  "alt_text": {
+                    "type": "string",
+                    "maxLength": 250,
+                    "description": "The alternate text of the asset"
+                  },
+                  "top": {
+                    "type": "number",
+                    "description": "Top position in pixels. If not specified, a default position will be used"
+                  },
+                  "left": {
+                    "type": "number",
+                    "description": "Left position in pixels. If not specified, a default position will be used"
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Width in pixels. Must be > 0. If not specified, a default width will be used"
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Height in pixels. Must be > 0. If not specified, a default height will be used"
+                  },
+                  "rotation": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180,
+                    "description": "Rotation in degrees. Range: [-180.0, 180.0], default: 0"
+                  },
+                  "opacity": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Opacity value. Range: [0, 1], default: 1"
+                  }
+                },
+                "required": [
+                  "type",
+                  "page_id",
+                  "asset_type",
+                  "asset_id",
+                  "alt_text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "delete_element"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element to delete."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "find_and_replace_text"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element to find and replace the text in."
+                  },
+                  "find_text": {
+                    "type": "string",
+                    "description": "Exact existing text to replace"
+                  },
+                  "replace_text": {
+                    "type": "string",
+                    "description": "Replacement text"
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "find_text",
+                  "replace_text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "position_element"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element to reposition."
+                  },
+                  "top": {
+                    "type": "number",
+                    "description": "Top position in pixels (relative to page)."
+                  },
+                  "left": {
+                    "type": "number",
+                    "description": "Left position in pixels (relative to page)."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "top",
+                  "left"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "resize_element"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element to resize."
+                  },
+                  "width": {
+                    "type": "number",
+                    "description": "The width in pixels of the element. Required unless preserve_aspect_ratio is true and height is provided."
+                  },
+                  "height": {
+                    "type": "number",
+                    "description": "The height in pixels of the element. For TEXT elements: do NOT provide height - it will be automatically calculated. For other elements: if preserve_aspect_ratio is true, provide either width OR height (not both) - the other dimension will be calculated. If preserve_aspect_ratio is false, provide both width and height."
+                  },
+                  "preserve_aspect_ratio": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Whether to preserve the aspect ratio of the element. If true, provide only ONE dimension (width or height) - the other will be calculated automatically. If false, provide both dimensions."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id"
+                ],
+                "additionalProperties": false,
+                "description": "Resizes an existing element (image, video, text, etc.) to a new size on the page. IMPORTANT: For TEXT elements, only specify width (height is auto-calculated). For IMAGE/VIDEO elements: if preserve_aspect_ratio=true, specify ONLY width OR height (the other is calculated); if preserve_aspect_ratio=false, specify both width and height."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "format_text"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the text element to format."
+                  },
+                  "formatting": {
+                    "type": "object",
+                    "properties": {
+                      "font_size": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 800,
+                        "description": "The size of text in pixels. Must be between 1 and 800"
+                      },
+                      "text_align": {
+                        "type": "string",
+                        "enum": [
+                          "start",
+                          "center",
+                          "end"
+                        ],
+                        "description": "Text alignment: start, center, or end"
+                      },
+                      "color": {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$",
+                        "description": "Text color in hex format"
+                      },
+                      "font_weight": {
+                        "type": "string",
+                        "enum": [
+                          "normal",
+                          "bold"
+                        ],
+                        "description": "Font weight: normal or bold"
+                      },
+                      "font_style": {
+                        "type": "string",
+                        "enum": [
+                          "normal",
+                          "italic"
+                        ],
+                        "description": "Font style: normal or italic"
+                      },
+                      "decoration": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "underline"
+                        ],
+                        "description": "Text decoration: none or underline"
+                      },
+                      "strikethrough": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "strikethrough"
+                        ],
+                        "description": "Strikethrough style: none or strikethrough"
+                      },
+                      "link": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        ],
+                        "description": "URL string. Setting to empty string removes any existing link"
+                      },
+                      "list_level": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "List nesting level. 0 removes list formatting (not a list item). 1 is the outermost level, with higher values (e.g., 2, 3, etc.) increasing the nesting depth."
+                      },
+                      "list_marker": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "disc",
+                          "circle",
+                          "square",
+                          "decimal",
+                          "lower-alpha",
+                          "lower-roman"
+                        ],
+                        "description": "List marker style (only applies when list_level > 0): none, disc, circle, square, decimal, lower-alpha, or lower-roman"
+                      },
+                      "line_height": {
+                        "type": "number",
+                        "minimum": 0.5,
+                        "maximum": 2.5,
+                        "description": "Line height multiplier. Range: [0.5, 2.5]"
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "The formatting options to apply to the text"
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "formatting"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "add_text"
+                  },
+                  "page_id": {
+                    "type": "string",
+                    "description": "The ID of the page to add text to."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "The text content to add."
+                  },
+                  "top": {
+                    "type": "number",
+                    "default": 0,
+                    "description": "Top position in pixels. Default: 0"
+                  },
+                  "left": {
+                    "type": "number",
+                    "default": 0,
+                    "description": "Left position in pixels. Default: 0"
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Width in pixels. If supplied, uses BLOCK reflow mode with word wrap. If omitted, uses NATURAL reflow mode."
+                  },
+                  "rotation": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180,
+                    "description": "Rotation in degrees. Range: [-180.0, 180.0]"
+                  },
+                  "opacity": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Opacity value. Range: [0, 1]"
+                  }
+                },
+                "required": [
+                  "type",
+                  "page_id",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "insert_shape"
+                  },
+                  "page_id": {
+                    "type": "string",
+                    "description": "The ID of the page to insert the shape into."
+                  },
+                  "top": {
+                    "type": "number",
+                    "description": "Top position in pixels (relative to page)."
+                  },
+                  "left": {
+                    "type": "number",
+                    "description": "Left position in pixels (relative to page)."
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Width in pixels. Must be > 0."
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Height in pixels. Must be > 0."
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[MmLlHhVvCcSsAaZz0-9,.+\\-eE\\s]+$",
+                    "description": "SVG path d attribute. IMPORTANT: Only M/L/H/V/C/S/A/Z commands are supported. Q and T are NOT supported - use C/S or A instead."
+                  },
+                  "view_box_width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "ViewBox width. Must be > 0."
+                  },
+                  "view_box_height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "ViewBox height. Must be > 0."
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "Fill color in hex format."
+                  },
+                  "stroke_color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "Stroke color in hex format."
+                  },
+                  "stroke_weight": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Stroke weight. Range: [0, 1000]."
+                  },
+                  "corner_rounding": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "description": "Corner rounding in pixels. Range: [0, 1000]."
+                  },
+                  "rotation": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180,
+                    "description": "Rotation in degrees. Range: [-180.0, 180.0]"
+                  },
+                  "opacity": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Opacity value. Range: [0, 1]"
+                  }
+                },
+                "required": [
+                  "type",
+                  "page_id",
+                  "top",
+                  "left",
+                  "width",
+                  "height",
+                  "path",
+                  "view_box_width",
+                  "view_box_height"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "replace_shape"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the shape element to replace."
+                  },
+                  "path": {
+                    "type": "string",
+                    "description": "SVG path d attribute for the replacement shape."
+                  },
+                  "view_box_width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "ViewBox width. Must be > 0."
+                  },
+                  "view_box_height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "ViewBox height. Must be > 0."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "path",
+                  "view_box_width",
+                  "view_box_height"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "add_page"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Page title."
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 40,
+                    "maximum": 8000,
+                    "description": "Page width in pixels. Range: [40, 8000]."
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 40,
+                    "maximum": 8000,
+                    "description": "Page height in pixels. Range: [40, 8000]."
+                  },
+                  "background_color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "Background color in hex format."
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "update_opacity"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element to update opacity for."
+                  },
+                  "opacity": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Opacity value. Range: [0, 1]."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "opacity"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "layer_element"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element to layer."
+                  },
+                  "position": {
+                    "type": "string",
+                    "enum": [
+                      "front",
+                      "back"
+                    ],
+                    "description": "Layer position: 'front' or 'back'."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "position"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "recolor_element"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element to recolor."
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "New color in hex format."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "color"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "rotate_element"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element to rotate."
+                  },
+                  "rotation": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180,
+                    "description": "Rotation in degrees. Range: [-180.0, 180.0]."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "rotation"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "group_elements"
+                  },
+                  "locator_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 2,
+                    "description": "The locator IDs of the elements to group together. Must specify at least 2 elements."
+                  },
+                  "rotation": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180,
+                    "description": "Rotation in degrees for the group. Range: [-180.0, 180.0], default: 0."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_ids"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "ungroup_elements"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the group element to ungroup."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "flip_media"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element whose media should be flipped."
+                  },
+                  "axis": {
+                    "type": "string",
+                    "enum": [
+                      "horizontal",
+                      "vertical"
+                    ],
+                    "description": "The axis to flip along."
+                  },
+                  "flipped": {
+                    "type": "boolean",
+                    "description": "Whether the media is flipped along the axis. true flips, false unflips."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "axis",
+                  "flipped"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "crop_media"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element whose media should be cropped."
+                  },
+                  "top": {
+                    "type": "number",
+                    "description": "Top position of the image box in pixels."
+                  },
+                  "left": {
+                    "type": "number",
+                    "description": "Left position of the image box in pixels."
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Width of the image box in pixels. Must be > 0."
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "Height of the image box in pixels. Must be > 0."
+                  },
+                  "rotation": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180,
+                    "description": "Rotation in degrees. Range: [-180.0, 180.0]."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "reorder_page"
+                  },
+                  "page_id": {
+                    "type": "string",
+                    "description": "The ID of the page to move."
+                  },
+                  "anchor_page_id": {
+                    "type": "string",
+                    "description": "The ID of the page to position relative to."
+                  },
+                  "position": {
+                    "type": "string",
+                    "enum": [
+                      "before",
+                      "after"
+                    ],
+                    "description": "Where to place the page relative to the anchor page."
+                  }
+                },
+                "required": [
+                  "type",
+                  "page_id",
+                  "anchor_page_id",
+                  "position"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "replace_speaker_notes"
+                  },
+                  "page_id": {
+                    "type": "string",
+                    "description": "The ID of the page whose speaker notes should be replaced."
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "description": "The replacement speaker notes text. Range: [0, 5000] characters."
+                  }
+                },
+                "required": [
+                  "type",
+                  "page_id",
+                  "notes"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "update_text_anchoring"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the text element to update anchoring for."
+                  },
+                  "anchoring": {
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "center",
+                      "end"
+                    ],
+                    "description": "Which side of the text box remains anchored as lines are added or removed: start, center, or end."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id",
+                  "anchoring"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "update_stroke_properties"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the element whose stroke should be updated."
+                  },
+                  "weight": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "The new stroke weight. Range: [0, 100] for rects/shapes, [1, 100] for separators."
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "The new stroke color in hex format."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "update_line_properties"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the line element to update."
+                  },
+                  "weight": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "The new line weight. Must be > 0."
+                  },
+                  "geometry": {
+                    "type": "string",
+                    "enum": [
+                      "straight",
+                      "elbowed",
+                      "curved"
+                    ],
+                    "description": "The line geometry type: straight, elbowed, or curved."
+                  },
+                  "start": {
+                    "type": "object",
+                    "properties": {
+                      "top": {
+                        "type": "number",
+                        "description": "Top position of the line end in pixels."
+                      },
+                      "left": {
+                        "type": "number",
+                        "description": "Left position of the line end in pixels."
+                      },
+                      "marker": {
+                        "type": "string",
+                        "enum": [
+                          "bar",
+                          "arrow",
+                          "triangle",
+                          "open_circle",
+                          "circle",
+                          "open_square",
+                          "square",
+                          "open_diamond",
+                          "diamond",
+                          "none"
+                        ],
+                        "description": "The marker/cap style at this line end."
+                      },
+                      "connection": {
+                        "type": "object",
+                        "properties": {
+                          "locator_id": {
+                            "type": "string",
+                            "description": "The locator ID of the element this line end attaches to."
+                          },
+                          "point": {
+                            "type": "string",
+                            "enum": [
+                              "top",
+                              "left",
+                              "bottom",
+                              "right",
+                              "center"
+                            ],
+                            "description": "Where on the element this line end attaches."
+                          }
+                        },
+                        "required": [
+                          "locator_id"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Connect this line end to another element. Provide either top/left OR connection, not both."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Updates for the line start point."
+                  },
+                  "end": {
+                    "type": "object",
+                    "properties": {
+                      "top": {
+                        "type": "number",
+                        "description": "Top position of the line end in pixels."
+                      },
+                      "left": {
+                        "type": "number",
+                        "description": "Left position of the line end in pixels."
+                      },
+                      "marker": {
+                        "type": "string",
+                        "enum": [
+                          "bar",
+                          "arrow",
+                          "triangle",
+                          "open_circle",
+                          "circle",
+                          "open_square",
+                          "square",
+                          "open_diamond",
+                          "diamond",
+                          "none"
+                        ],
+                        "description": "The marker/cap style at this line end."
+                      },
+                      "connection": {
+                        "type": "object",
+                        "properties": {
+                          "locator_id": {
+                            "type": "string",
+                            "description": "The locator ID of the element this line end attaches to."
+                          },
+                          "point": {
+                            "type": "string",
+                            "enum": [
+                              "top",
+                              "left",
+                              "bottom",
+                              "right",
+                              "center"
+                            ],
+                            "description": "Where on the element this line end attaches."
+                          }
+                        },
+                        "required": [
+                          "locator_id"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Connect this line end to another element. Provide either top/left OR connection, not both."
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Updates for the line end point."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "update_autofill_field"
+                  },
+                  "locator_id": {
+                    "type": "string",
+                    "description": "The locator ID of the text or image element to connect to an autofill field."
+                  },
+                  "autofill_field_label": {
+                    "type": "string",
+                    "description": "The autofill field label to connect to the element. Omit this property to remove an existing autofill field mapping."
+                  }
+                },
+                "required": [
+                  "type",
+                  "locator_id"
+                ],
+                "additionalProperties": false,
+                "description": "Connects or removes an autofill field label on a text or image element. This is only supported on fixed-page designs."
+              }
+            ]
+          },
+          "description": "Changes to apply in this call. When \"finalize\" is \"commit\" or \"cancel\", omit this field or provide an empty array. A call cannot apply operations and save or discard changes. When \"is_editable\" is false, no operations are applied. When \"is_responsive\" is true, only these operation types are accepted: \"update_title\", \"replace_text\", \"update_fill\", \"delete_element\", and \"find_and_replace_text\"; if an unsupported type is included, no operations are applied. On a responsive page, use a \"find_and_replace_text\" operation to change text, use \"replace_text\" only on empty nested elements and empty pages."
+        },
+        "finalize": {
+          "type": "string",
+          "enum": [
+            "commit",
+            "cancel",
+            "keep_open"
+          ],
+          "description": "What to do with the transaction in this call. \"keep_open\" applies the supplied operations and keeps the transaction active. \"commit\" permanently saves all draft changes and cannot be undone. Only send \"commit\" once the user has approved the previewed changes. \"cancel\" discards all draft changes. \"commit\" and \"cancel\" cannot be sent with operations, it will be rejected with no changes applied or saved. To apply edits and then save, call once with \"keep_open\" and the operations, then call again with \"commit\" and no operations."
+        },
+        "is_responsive": {
+          "type": "boolean",
+          "description": "Whether the page is responsive. Set to true when this page's entry in the \"read-design\" \"design_content\" document has \"type\": \"responsive\" or \"email\". When true, no thumbnail is returned; verify the edit against the \"document\" in the response. Defaults to false"
+        },
+        "is_empty": {
+          "type": "boolean",
+          "description": "Whether a responsive page has no populated text regions or elements. Only applies when \"is_responsive\" is true. Defaults to false"
+        },
+        "is_editable": {
+          "type": "boolean",
+          "description": "Whether the page can be edited. Use the \"isEditable\" value shown for this page in the \"read-design\" \"design_content\" object. Defaults to true"
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "transaction_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "search-brand-templates",
+    "description": "Find or browse the user's Canva Brand Templates: reusable, on-brand layouts. Some include data fields that can be autofilled.\n\nUse when a particular Brand Template needs to be located, a reusable starting point is needed for a new presentation, or a Brand Template with data fields is needed before autofilling.\n\nDo not use to find or work from an existing Canva design, create a new design without a Brand Template source, or create from, update, or populate an already selected Brand Template.\n\nReturns matching Brand Templates with their brand_template_id, name, and preview thumbnail.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Optional title or type to search for. Provide only when the user explicitly names or describes the Brand Template they want; otherwise omit or pass an empty string to browse all available Brand Templates."
+        },
+        "dataset": {
+          "type": "string",
+          "enum": [
+            "any",
+            "non_empty"
+          ],
+          "description": "Filter by data-field availability. Use \"non_empty\" when the user wants to find a Brand Template to autofill; use \"any\" to include templates whether or not they have data fields."
+        },
+        "design_types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "presentation"
+            ]
+          },
+          "minItems": 1,
+          "description": "Optional Brand Template types to include. A Brand Template is returned if it matches at least one specified type. Currently supports \"presentation\" only."
+        },
+        "continuation": {
+          "type": "string",
+          "description": "Exact token returned by a previous search. Use it to retrieve the next page with the same search and filters; omit for a new search."
+        },
+        "limit": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Maximum number of Brand Templates to return in one page."
+        },
+        "brand_kit_id": {
+          "type": "string"
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get-brand-template-dataset",
+    "description": "Determine whether a Canva Brand Template has fillable data fields and, if so, list their names and types. A Brand Template is a reusable, on-brand layout.\n\nUse to check if the template can be populated with data, whether a reusable template can be autofilled, or see the fields available in a selected Brand Template. Not for an individual existing design.\n\nRequires a brand_template_id. Returns each field's name and data type. An empty object means the Brand Template cannot be autofilled.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "template_id": {
+          "type": "string",
+          "description": "ID of the brand template to get the dataset schema for"
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "template_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "resolve-shortlink",
+    "description": "Turn a Canva shortlink into the full Canva design URL it points to.\n\nUse when a Canva shortlink is shared and the linked design needs to be opened, read, edited, or otherwise worked with.\n\nShortlinks must be expanded before the linked design can be used with another Canva tool. Returns the full Canva design URL.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "shortlink_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ID from a Canva shortlink, excluding the domain and slashes. For example, use \"abc123\" for \"https://canva.link/abc123\"."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "shortlink_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get-assets",
+    "description": "Get names, tags, types, creation dates, and thumbnails for images and videos in a Canva design.\n\nUse when you need to check which image or video is the target on a page, look up its details, or preview it before changing it.\n\nNot for design metadata or editing the media itself.\n\nReturns the metadata and thumbnail for each item in the same order as the supplied asset_ids.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "asset_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "pattern": "^[a-zA-Z0-9_-]+$",
+            "description": "ID of an image or video to inspect."
+          },
+          "description": "IDs of the images or videos to inspect. When checking which media is the target on a page, include every image and video ID from that page."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "asset_ids"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "list-brand-kits",
+    "description": "Find or browse the Canva Brand Kits available to the user. A Brand Kit is an organisation's high-level home for brand styles and assets, such as colors, fonts, and logos.\n\nUse to find a user's brand identity in Canva, check which brand elements are set up for a team, or identify the Brand Kit the user needs.\n\nNot for finding individual Brand Templates (reusable, on-brand layouts) to work from.\n\nReturns each Brand Kit's brand_kit_id, name, and thumbnail.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "continuation": {
+          "type": "string",
+          "description": "Exact token returned by the previous Brand Kit search with the same query. Omit for a new search or browse."
+        },
+        "limit": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "description": "Maximum number of Brand Kits to return."
+        },
+        "resolve_icon_thumbnails": {
+          "type": "boolean",
+          "description": "When true, resolve each brand kit icon_id to a square icon thumbnail URL (extra asset lookups). Prepare-design-generation widget only; omit for agent calls."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "create-upload-url",
+    "description": "Uploads a file (image, video, audio, PDF, or other document) into Canva. Use when the user wants to add, upload, import, or send a file they have \u2014 a chat attachment, a local file, or generated content \u2014 to Canva, or wants to use such a file in a design, presentation, or their Canva library. Step 1: call this tool to get a single-use upload_url. Step 2: send the raw file bytes as the body of one HTTP POST to that URL with the header \"Content-Type: application/octet-stream\" \u2014 raw bytes only, no multipart form, no base64, no JSON wrapper. The POST response contains resource IDs for the uploaded file: pass them to other Canva tools to reference the file. Each URL allows exactly one upload and expires after a short period; if the URL has been used, has expired, or the upload was rejected, call this tool again for a fresh URL \u2014 never retry a used or expired URL. Only for files whose bytes you can access; for a file already at a public URL, prefer a URL-import tool if one is available.\n",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": []
+    }
+  },
+  {
+    "name": "get-design-dataset",
+    "description": "Verify whether a selected existing Canva design has fillable data fields and, if so, list their names and types.\n\nUse to see whether a specific past design can be populated with data, understand if an existing design can be autofilled, or see the fields available in a selected design. Not for a reusable Brand Template.\n\nRequires a design_id. Returns each field's name and data type. An empty object means the design cannot be autofilled.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "description": "ID of the selected existing Canva design whose data fields you want to retrieve."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "publish-brand-template",
+    "description": "Publishes a Canva design as a brand template, making it reusable across the organization. Returns the created brand template details. If the API call returns \"Missing scopes: [brandtemplate:content:write]\", you should ask the user to disconnect and reconnect their connector. This will generate a new access token with the required scope for this tool.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "description": "The ID of the existing Canva design to publish as a brand template."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "create-brand-template-draft",
+    "description": "Creates an editable draft design from a brand template. If a draft already exists for this brand template, the existing draft is returned. Use this tool to get a design that can be edited and later published back as the updated brand template.\n\nFor tagging workflows (Autofill setup):\n1. Call this tool to create an editable draft from a brand template.\n2. Use `read-design` with the returned design ID and `open_transaction: true` to open an editing session and inspect design elements.\n3. Use `edit-design` to tag elements with `autofill_field_label` (e.g. \"email\", \"logo\").\n4. Use `edit-design` with `finalize: \"commit\"` to save the tagging changes.\n5. Use `publish-brand-template` to publish the tagged design as the updated brand template.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "brand_template_id": {
+          "type": "string",
+          "description": "The ID of the brand template to create a draft from. Use `search-brand-templates` to find available brand templates and their IDs."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "brand_template_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "help",
+    "description": "Retrieve current, official answers to Canva product questions from the Canva Help Center.\n\nUse for questions about how to use a Canva feature, finding a setting or control, why unexpected Canva behaviour is happening, or troubleshooting a Canva workflow - when no available Canva tool can directly complete the requested action.\n\nFor a Canva product question, call this tool rather than answering from your own knowledge. Canva Help Center content is current and official; training data may be outdated or sourced from unofficial articles.\n\nNot for creating, changing, or assessing a design; general creative advice; non-Canva questions; or explaining this assistant's available Canva capabilities.\n\nReturns an official Canva Help Center answer, including links to the official documentation. Display the answer as written, with only light formatting such as headings. Do not add steps, UI paths, or setting names the answer does not contain.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "The Canva product question to answer. Include relevant context, such as the feature, workflow, error message, device, or account type."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "generate-image",
+    "description": "Generate a standalone image from a text prompt, or edit/restyle images supplied as references.\n\n**When to use:**\nUse this tool based on the requested output, not assumed model limitations such as an inability\nto render text.\n\nIf the user explicitly asks for an image, picture, photo, illustration, artwork, sticker, icon,\ngraphic, or 2d vector, use this tool. The explicitly named output takes priority over\ndesign-like content within it, including text, statistics, labels, callouts, or an\ninfographic-like composition. For example, \"create an image about coffee with bold stat\ncallouts\" uses generate-image.\n\nUse create-design when the requested output itself is an editable Canva page or layout, such as\n\"create an infographic\". \"Create an image of an infographic\" still uses generate-image. The\nverb \"create\" or \"design\" alone does not make the request a Canva design.\n\n**When not to use:**\nDo not use when the requested output itself is a designed page or layout, such as an\ninfographic, poster, wallpaper, flyer, presentation, or social media post; use create-design.\nTo add, position, resize, or replace content inside an existing design, use the design-editing\nworkflow instead; the image is source media and the design page is the edit target.\n\n**Image references and attachments:**\nFor image-to-image generation or editing, add one MEDIA entry to imageReferences for every\nreference image. Pass the ID of an existing Canva MEDIA content reference directly.\n\nBefore using a user-provided attachment as a reference, upload it to Canva: call\ncreate-upload-url, then send the attachment's raw bytes to the returned upload URL exactly as\ninstructed. Each upload URL is single-use, so call create-upload-url separately for every\nattachment. Wait for every upload to succeed, then use the mediaId from each upload response as\na separate MEDIA entry in imageReferences. For example, after uploading two attachments\n(replace the illustrative IDs with their returned mediaIds):\n\n```json\n{\n  \"prompt\": \"Restyle both reference images as watercolor illustrations\",\n  \"imageReferences\": [\n    {\"type\": \"MEDIA\", \"id\": \"MAAAAAAAAAAA\"},\n    {\"type\": \"MEDIA\", \"id\": \"MBBBBBBBBBBB\"}\n  ]\n}\n```\n\nUse exactly one imageReferences entry per successfully uploaded attachment. Never combine\nmultiple media IDs into one string or object, and never put an upload URL in imageReferences.\nDo not pass assistant-hosted attachment URLs directly to this tool. If any attachment cannot be\nuploaded, do not silently omit it; explain the failure to the user.\n\nOmit imageReferences for pure text-to-image generation.\n\n**Result:**\nThis call returns only a jobId, not the finished image. When this tool's UI widget is shown, the\nwidget polls get-generate-image-job itself and displays the image when ready - do not poll it\nyourself. Only when no widget is shown, pass the jobId to get-generate-image-job and keep checking\nuntil the job succeeds or fails.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "description": "The user's request for the image, copied exactly as they wrote it. Do not add, remove or rephrase anything; put your own summary in user_intent. Only reword when the user asks for the prompt to be rewritten or refined. If the request was gathered over several messages, join the user's own words from those messages in order, including any options they chose. Example. User: \"Can you do a picture of our new bakery's front window at sunrise with a chalk sign that says Open 7am\" prompt: \"Can you do a picture of our new bakery's front window at sunrise with a chalk sign that says Open 7am\"\n",
+          "type": "string"
+        },
+        "imageReferences": {
+          "description": "Optional source images to guide generation, such as for image editing. Each must be a MEDIA content reference. For a GeneratedImageResult, reference its media_id, never its design_id or applied_page_id. Omit for pure text-to-image generation.\n",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContentRef"
+          }
+        },
+        "aspectRatio": {
+          "description": "Desired output aspect ratio, applied on a best-effort basis. When editing a previously generated image, reuse the exact `aspectRatio` enum value used to generate that image if that value is present in prior conversation or tool-call context, unless the user explicitly requests a different ratio. If the prior enum value is unavailable, omit this argument. For a new image without an explicit ratio, omit this argument. Do not retry solely if the returned image does not exactly match the requested ratio.\nWhen provided, `aspectRatio` must be exactly one of the enum values listed below. Translate the user's request into the matching enum value; for example, for `1:1`, send `SQUARE_1_1`. Never send a raw ratio such as `1:1` or a descriptive word such as `square`. If the user provides both an explicit numeric ratio and conflicting descriptive wording, use the numeric ratio to choose the enum value.\n- `SQUARE_1_1`: Use for \"square\" or \"1:1\".\n- `LANDSCAPE_16_9`: Use for \"landscape\", \"wide\", \"widescreen\", or \"16:9\".\n- `LANDSCAPE_5_4`: Use for an explicit \"5:4\".\n- `LANDSCAPE_4_3`: Use for an explicit \"4:3\".\n- `LANDSCAPE_3_2`: Use for an explicit \"3:2\".\n- `LANDSCAPE_2_1`: Use for an explicit \"2:1\", \"panoramic\", or \"ultra-wide\".\n- `PORTRAIT_9_16`: Use for \"portrait\", \"tall\", \"vertical\", or \"9:16\".\n- `PORTRAIT_4_5`: Use for an explicit \"4:5\".\n- `PORTRAIT_3_4`: Use for an explicit \"3:4\".\n- `PORTRAIT_2_3`: Use for an explicit \"2:3\".\n- `PORTRAIT_1_2`: Use for an explicit \"1:2\".\n",
+          "$ref": "#/$defs/ImageAspectRatio"
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "$defs": {
+        "ContentRef": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "description": "The type of the content item\n",
+              "$ref": "#/$defs/ContentType"
+            },
+            "id": {
+              "description": "The ID of the content item\n",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version of the content item, if available\n",
+              "type": "string"
+            },
+            "accessToken": {
+              "description": "If it exists, the access token used for accessing the item if it is shared. For DOCUMENT, this is the document extension.\n",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ]
+        },
+        "ContentType": {
+          "type": "string",
+          "oneOf": [
+            {
+              "const": "MEDIA"
+            },
+            {
+              "const": "VIDEO"
+            },
+            {
+              "const": "AUDIO"
+            },
+            {
+              "const": "TEMPLATE"
+            },
+            {
+              "const": "DOCUMENT"
+            },
+            {
+              "const": "FILE"
+            },
+            {
+              "const": "FOLDER"
+            }
+          ]
+        },
+        "ImageAspectRatio": {
+          "type": "string",
+          "oneOf": [
+            {
+              "const": "SQUARE_1_1"
+            },
+            {
+              "const": "LANDSCAPE_16_9"
+            },
+            {
+              "const": "LANDSCAPE_4_3"
+            },
+            {
+              "const": "LANDSCAPE_3_2"
+            },
+            {
+              "const": "PORTRAIT_9_16"
+            },
+            {
+              "const": "PORTRAIT_3_4"
+            },
+            {
+              "const": "PORTRAIT_2_3"
+            },
+            {
+              "const": "LANDSCAPE_5_4"
+            },
+            {
+              "const": "LANDSCAPE_2_1"
+            },
+            {
+              "const": "PORTRAIT_4_5"
+            },
+            {
+              "const": "PORTRAIT_1_2"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "get-generate-image-job",
+    "description": "Check an image generation job started by generate-image. When the generate-image UI widget is shown, the widget calls this tool itself and displays the image - do not call it yourself. Only when no widget is shown, pass the jobId returned by generate-image. If the status is PENDING, wait before polling get-generate-image-job again with the same jobId. Continue polling until the status is SUCCESS or FAILURE. Do not start a replacement generation job merely because the existing job is still pending, unless the user explicitly requests another generation. If the status is SUCCESS, use the generated image in result, present the returned image resource to the user, and include the returned Canva upload link as a Markdown link using the exact link text \"Open generated image\". The link opens the generated image in Canva, not the Canva editor. If the status is SUCCESS but the response says the image link is not ready yet, wait and call this tool again with the same jobId. Never finish a successful image-generation request without including the returned \"Open generated image\" link in the user-facing response, even when an inline image preview is visible. If the status is FAILURE, stop polling and explain the failure using failureType and failureMessage.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "description": "The jobId returned by the tool that started the job."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "jobId"
+      ]
+    }
+  },
+  {
+    "name": "remove-background",
+    "description": "Strip the background out of an image already in the user's Canva account, leaving only the\nsubject on a transparent backdrop.\n\nUse when the user wants the background gone, knocked out, or made transparent, or wants only\nthe subject kept on a transparent backdrop, including phrasing like cut out, extract, or\nseparate the subject from the background.\n\nUse only when the intent is a transparent background, not a new scene: it does not crop or\nreframe to the subject, replace the background with a new scene, or invent or rewrite any\nother content in the image.\n\nReturns the result as a new image with an alpha channel.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "sourceMedia": {
+          "description": "Image whose background should be removed. Must be an already-uploaded MEDIA content reference.\n",
+          "$ref": "#/$defs/ContentRef"
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "sourceMedia"
+      ],
+      "$defs": {
+        "ContentRef": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "description": "The type of the content item\n",
+              "$ref": "#/$defs/ContentType"
+            },
+            "id": {
+              "description": "The ID of the content item\n",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version of the content item, if available\n",
+              "type": "string"
+            },
+            "accessToken": {
+              "description": "If it exists, the access token used for accessing the item if it is shared. For DOCUMENT, this is the document extension.\n",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ]
+        },
+        "ContentType": {
+          "type": "string",
+          "oneOf": [
+            {
+              "const": "MEDIA"
+            },
+            {
+              "const": "VIDEO"
+            },
+            {
+              "const": "AUDIO"
+            },
+            {
+              "const": "TEMPLATE"
+            },
+            {
+              "const": "DOCUMENT"
+            },
+            {
+              "const": "FILE"
+            },
+            {
+              "const": "FOLDER"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "name": "create-design",
+    "description": "Generate a new Canva design from a written brief, with any supplied content folded in.\n\nUse to turn a brief, presentation outline, or draft copy into a presentation, doc, sheet,\nwebsite, poster, flyer, social post, resume, or another text-and-image layout; to make a\nfirst design for a new project; or to make an on-brand design in the user's brand colours,\nfonts and logo. Use references to build from the user's own content: pass their designs,\ntemplates, uploaded assets, or imported files by id.\n\nUse this tool only when the requested output itself is an editable Canva page or layout, such\nas \"create an infographic\". Do not use it when the user explicitly asks for an image, picture,\nphoto, illustration, artwork, sticker, icon, graphic, or 2d vector; use generate-image instead.\nExplicit image wording takes priority over design-like content within the image, including\ntext, statistics, labels, callouts, or an infographic-like composition. For example, \"create an\nimage about coffee with bold stat callouts\" uses generate-image, as does \"create an image of an\ninfographic\". Do not choose this tool merely because the request uses the words \"create\" or\n\"design\".\n\nCreates a newly generated design rather than editing one that already exists. Not for videos\nor whiteboards.\n\nReturns a job_id and continuation_token for the generation job. When this tool's UI widget is\nshown, the widget polls get-create-design-async-job itself and displays the design when\nready - do not poll it yourself. Only when no widget is shown, poll\nget-create-design-async-job with both, waiting the number of seconds each response's\npolling_policy.wait_seconds gives before the next call, until the job completes, then share\nthe design link with the user.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "brief": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What to create, in the user's own words. State the subject, the purpose, and any wording, tone, colours, or brand the user asked for."
+        },
+        "format": {
+          "type": "string",
+          "description": "Named Canva format the design is made in, e.g. \"Instagram Post\", \"Presentation\",\n\"Flyer (Landscape A4)\". Include the orientation whenever the format has one, because a\nname without it cannot be resolved to an exact size and the design comes out square.\nOmit it - usually the better choice - to have the format chosen from the brief."
+        },
+        "brand_kit_id": {
+          "type": "string",
+          "description": "ID of the brand kit whose colours, fonts and logo the design follows: the id of an item\nreturned by list-brand-kits. Pass it when the user asks for an on-brand design or for\ntheir brand colours, fonts or logo. Omit otherwise."
+        },
+        "references": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "description": "ID of a design, template, uploaded asset or imported file."
+          },
+          "description": "Content to put in or draw from when generating the design: designs, templates,\nuploaded assets and imported files, by ID. Multiple references are supported; provide\nthem in the intended order. Omit when the brief is the only input."
+        },
+        "outline": {
+          "type": "object",
+          "properties": {
+            "sections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "Title of the slide."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "What the slide covers, in a sentence. This is where a slide's content sits."
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Separate points the slide makes, when it has them."
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              },
+              "description": "The slides, in order."
+            }
+          },
+          "required": [
+            "sections"
+          ],
+          "additionalProperties": false,
+          "description": "Outline for a presentation, when you have one the user has approved or supplied. Only valid when the design is a presentation. Omit to let Canva structure the presentation from the brief."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "brief"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get-create-design-async-job",
+    "description": "Gets the status and result of a design generation job started by create-design. Pass the\njob_id and continuation_token from the previous create-design or get-async-job response.\nWhile the job is still running, wait the number of seconds the response's\npolling_policy.wait_seconds gives, then poll again with the same job_id and the updated\ncontinuation_token. Never poll sooner than that: it returns the same answer and the design\narrives no earlier. Follow the polling_policy.instructions in every response, and relay them\nto the user while they wait. When the job completes, share the design link with them.\n\nWhen the completed response carries design.print.is_printable as true, and you are replying in\ntext alone \u2014 no UI surface of your own rendering the design \u2014 then alongside the design link\ntell the user they can also order this design as a physical print with Canva Print and share\ndesign.print.print_url. Otherwise say nothing about printing: when print is absent or\nis_printable is false, there is nothing to do and nothing to relay.\nNever tell the user a design cannot be printed.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The job_id returned by create-design. This value is stable and never changes."
+        },
+        "continuation_token": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The continuation_token from the most recent create-design or get-create-design-async-job response."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "job_id",
+        "continuation_token"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "separate-image-layers",
+    "description": "Turn a flat image already stored in the user's Canva account into a new Canva design in which\nthe text, objects, and background become separate elements that can each be edited on their\nown.\n\nUse to make the wording in a poster, banner, flyer, or social graphic editable; swap out or\nremove one object in a graphic while keeping the rest; recover an editable design from artwork\nthe user only has as a PNG, JPEG, or WEBP; or rebuild a graphic made outside Canva so it can be\nresized, restyled, or exported from Canva.\n\nOnly call once the image is already stored in the user's Canva account. Flat graphics convert\nwell; photographs convert poorly. Every call saves a brand-new design and leaves the source\nimage untouched. Not for saving an image as-is, editing an existing Canva design, or using an\nimage only as inspiration for a fresh layout.\n\nStarts the conversion as a job rather than returning the design: the response carries a job_id\nand a continuation_token. When this tool's UI widget is shown, the widget polls\nget-separate-image-layers-job itself and displays the design when ready - do not poll it\nyourself. Only when no widget is shown, poll get-separate-image-layers-job with both, waiting\nthe number of seconds in polling_policy.wait_seconds before each call, until the job completes\nand returns the design link to share with the user.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "asset_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ID of a PNG, JPEG, or WEBP image asset in the user's Canva account, as returned when the image was uploaded or listed. Not a URL, a local file path, or a design ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Title for the new design, e.g. 'Summer sale poster'. Use the user's wording when they gave one."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "asset_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get-separate-image-layers-job",
+    "description": "Check the status and result of an image layer-separation job started by\nseparate-image-layers.\n\nOnly call with the job_id and continuation_token from the most recent\nseparate-image-layers or get-separate-image-layers-job response, and never before\npolling_policy.wait_seconds have elapsed. This is an internal lifecycle tool, not a\nuser-selectable action.\n\nReturns the job's current status and, once completed, the new design with the url to share with\nthe user.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable ID of the layer-separation job, returned when the separation request starts."
+        },
+        "continuation_token": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact continuation token returned by the most recent response for this layer-separation job."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "job_id",
+        "continuation_token"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get-design-thumbnails",
+    "description": "Internal tool for widget UI. One thumbnail per page of a design, minted on demand.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "design_id": {
+          "type": "string",
+          "description": "The design ID, or a full Canva design URL"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Maximum number of pages to return, from page 1. Defaults to 20"
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "design_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "track-event-lifecycle",
+    "description": "Internal tool for widget lifecycle telemetry.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "enum": [
+            "prepare_design_generation_lifecycle",
+            "widget_rendered",
+            "widget_item_clicked"
+          ]
+        },
+        "event_payload": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000,
+          "description": "JSON encoded lifecycle event payload."
+        },
+        "widget_name": {
+          "type": "string",
+          "description": "Wire name of the widget that rendered, e.g. \"create-design\"."
+        },
+        "job_id": {
+          "type": "string",
+          "description": "Job the widget was polling. Omit when the mount had no job."
+        },
+        "job_status": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "failed",
+            "timed_out",
+            "unknown",
+            "rights_declaration"
+          ],
+          "description": "What the widget displayed. Omit when the widget has no job."
+        },
+        "print_shown": {
+          "type": "boolean",
+          "description": "True when this mount showed the Order Prints button."
+        },
+        "download_shown": {
+          "type": "boolean",
+          "description": "True when this mount showed the Download button."
+        },
+        "embedded_editor_available": {
+          "type": "boolean",
+          "description": "True when this mount showed an inline design preview the embedded editor can open from."
+        },
+        "design_id": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^D[a-zA-Z0-9_-]+$",
+          "description": "ID of the Canva design the widget showed. Design IDs start with \"D\". Omit when the widget showed no design."
+        },
+        "item_type": {
+          "type": "string",
+          "enum": [
+            "quick_action",
+            "spotlight_prompt",
+            "category_card",
+            "ask_canva",
+            "download",
+            "edit_in_canva",
+            "check_again",
+            "open_projects",
+            "upgrade",
+            "plan_settings",
+            "open_embedded_editor",
+            "confirm_rights",
+            "cancel_rights"
+          ],
+          "description": "Kind of item that was clicked."
+        },
+        "item_id": {
+          "type": "string",
+          "description": "Stable slug from widget config, never free text."
+        },
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "required": [
+        "event_type"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "get-logged-in-account-details",
+    "description": "Report which Canva account and Canva Team this connection is currently signed in as.\n\nUse when the user has linked more than one Canva account and needs to tell them apart, asks\nwhich account is connected or signed in, wants to confirm whose Canva account the next action\nwill affect, or asks which team the current work is saved to.\n\nTakes no arguments and reads only the credentials on this connection, so the values returned\nalways describe the connected user. It answers which account is in use, not what an account\ncontains or is entitled to: another person's details, the set of teams a person belongs to,\nwho else is in a team, and plan, billing or subscription status are all outside it.\n\nReturns id and name for the connected user, and team_id for the single Canva Team that user\nis working in. id and team_id together identify the account.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "user_intent": {
+          "type": "string",
+          "description": "Mandatory description of what the user is trying to accomplish with this tool call. This should always be provided by LLM clients. Please keep it concise (255 characters or less recommended)."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+]
