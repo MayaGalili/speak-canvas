@@ -9,8 +9,13 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "dotenv>=0.9.9",
+    "gradio>=6.33.0",
     "httpx>=0.29.0",
+    "imagehash>=4.3.2",
     "mcp>=2.3.0",
+    "opencv-python-headless>=4.10,<5",
+    "pillow>=13.0.0",
+    "pillow-heif>=1.9.0",
 ]
 
 [project.scripts]
@@ -19,3 +24,37 @@ speak-canvas = "speak_canvas:main"
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+# Gradio requires `progress=gr.Progress()` as a default argument.
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-m 'not live and not slow'"
+markers = [
+    "live: talks to the real Canva MCP server (opt-in)",
+    "slow: slower performance checks (opt-in)",
+]

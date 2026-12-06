@@ -226,3 +226,7 @@ __marimo__/
 # Private stuff
 .canva_mcp_tokens.json
 .DS_Store
+.claude/
+
+# Local caches
+.cache/

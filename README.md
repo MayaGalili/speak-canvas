@@ -15,3 +15,30 @@ Key Highlights:
     Effless Injection: Uploads and inserts images & optional captions chronologically with one click.
 
     RTL Hebrew Support: Out-of-the-box layout awareness for right-to-left readers.
+
+## Getting started
+
+Requires Python 3.12+ and [`uv`](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run speak-canvas        # opens the app in your browser on 127.0.0.1
+```
+
+1. **Connect** to Canva once (your photos are not uploaded yet).
+2. **Scan** a local folder, optionally entering how many photos you want.
+3. **Curate** the recommended keepers and add captions.
+4. **Style** the album: name, direction (RTL or LTR), size, style, font, photos per page.
+5. **Create** the album in Canva and open the link.
+
+Everything before step 5 runs locally with no network and no AI model. Tokens are cached in
+`.canva_mcp_tokens.json`, which is git-ignored.
+
+### Development
+
+```bash
+uv run pytest                              # unit and offline integration tests
+uv run pytest -m slow                      # performance check (500 photos)
+uv run pytest -m live tests/live -s        # opt-in, needs a saved Canva login
+uv run mypy --strict src && uv run ruff check src tests
+```
