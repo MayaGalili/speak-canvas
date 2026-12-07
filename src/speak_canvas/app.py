@@ -28,6 +28,7 @@ from speak_canvas.curation import (
 )
 from speak_canvas.layout_engine import STYLE_SPECS
 from speak_canvas.models import (
+    BASE_DESIGN_LINKS,
     DEFAULT_FONT_SIZE,
     DEFAULT_PHOTOS_PER_PAGE,
     MAX_FONT_SIZE,
@@ -75,6 +76,14 @@ REASON_LABELS = {
 }
 
 _thumbnail_root: Path | None = None
+
+
+def base_design_links_html() -> str:
+    """Links (opening in a new tab) for getting a base Canva design without AI credits."""
+    return "<br>".join(
+        f'<a href="{escape(url)}" target="_blank" rel="noopener">{escape(label)}</a>'
+        for label, url in BASE_DESIGN_LINKS
+    )
 
 
 def thumbnail_root() -> Path:
@@ -364,6 +373,7 @@ def build_app() -> gr.Blocks:
         font: str,
         font_size: int,
         per_page: int,
+        base_design: str,
         progress: gr.Progress = gr.Progress(),
     ) -> tuple[Any, ...]:
         settings, error = settings_or_error(
@@ -374,6 +384,7 @@ def build_app() -> gr.Blocks:
             font=FontChoice(font),
             base_font_size=int(font_size),
             photos_per_page=int(per_page),
+            base_design_id=base_design,
         )
         missing = validate_for_generation(scan, name, auth.status())
         if settings is None or scan is None or missing:
@@ -398,12 +409,16 @@ def build_app() -> gr.Blocks:
             )
         except GenerationError as failure:
             step = failure.step.replace("_", " ")
+            links = ""
+            if failure.step == "create_design" and not failure.retryable:
+                links = f"<p>{base_design_links_html()}</p>"
             return (
                 ui_theme.banner(
                     "err",
                     f"Something went wrong while trying to {step}: {failure.message} "
                     "Your selection is kept; press Retry.",
-                ),
+                )
+                + links,
                 False,
                 gr.update(value="Retry"),
             )
@@ -519,6 +534,18 @@ def build_app() -> gr.Blocks:
                         per_page = gr.Radio(
                             [1, 2, 3], value=DEFAULT_PHOTOS_PER_PAGE, label="Photos per page"
                         )
+                        base_design = gr.Textbox(
+                            label="Base Canva Design URL or ID (optional — skips AI credits)",
+                            placeholder="https://www.canva.com/design/DAG.../edit",
+                        )
+                        gr.Markdown(
+                            "<span class='sc-hint'><b>1.</b> Open a template or blank canvas in "
+                            "Canva (click 'Customize this template' if using a template).<br>"
+                            "<b>2.</b> Copy the URL from your browser address bar "
+                            "(<code>https://www.canva.com/design/DAG.../edit</code>) and paste "
+                            "it here.<br>Photos replace the template's existing photo frames "
+                            "in order.</span><br>" + base_design_links_html()
+                        )
                         gr.Markdown(
                             "<span class='sc-hint'>Canva may not apply this font exactly; "
                             "you can change it in Canva afterwards.</span>"
@@ -598,7 +625,7 @@ def build_app() -> gr.Blocks:
 
         create_event = create_btn.click(
             on_create,
-            [scan_state, name, direction, size, style, font, font_size, per_page],
+            [scan_state, name, direction, size, style, font, font_size, per_page, base_design],
             [result, generated, create_btn],
         )
         create_event.then(chrome, [scan_state, name, generated], [header, steps])

@@ -32,6 +32,6 @@
 ## Notes
 
 - All items passed on the first validation iteration.
-- Named fonts (Assistant, Heebo, Rubik, Alef), styles, and the MIT license come from the user's description and are treated as product requirements, not implementation details.
+- Named fonts (Assistant, Heebo, Rubik, Alef), styles, and the Apache-2.0 license come from the user's description and are treated as product requirements, not implementation details.
 - Reasonable defaults (supported formats, page size, no subfolder scanning) are recorded in the Assumptions section.
 - Ready for `/speckit-clarify` or `/speckit-plan`.

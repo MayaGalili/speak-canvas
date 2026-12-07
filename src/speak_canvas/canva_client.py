@@ -47,7 +47,7 @@ from speak_canvas.models import (
     PageLayout,
     ReconnectRequired,
 )
-from speak_canvas.rtl_text import RLM
+from speak_canvas.rtl_text import RLM, contains_hebrew, prepare_text
 
 logger = logging.getLogger(__name__)
 
@@ -395,6 +395,26 @@ def create_design_arguments(settings: AlbumSettings) -> dict[str, Any]:
     return arguments
 
 
+async def _use_base_design(design_id: str) -> str:
+    return design_id
+
+
+def _design_failure(response: dict[str, Any], default: str) -> GenerationError:
+    """Turn a failed create-design response into a GenerationError with Canva's reason."""
+    failure = response.get("failure")
+    code = failure.get("code") if isinstance(failure, dict) else None
+    if code == "quota_exceeded":
+        return GenerationError(
+            "create_design",
+            "Your Canva account has run out of AI credits, so the design could not be created. "
+            "Create a blank canvas or pick a template in Canva, then paste its link into "
+            '"Base Canva Design URL or ID" on the Style tab and try again.',
+            retryable=False,
+        )
+    message = failure.get("message") if isinstance(failure, dict) else None
+    return GenerationError("create_design", f"{default} ({message})" if message else default)
+
+
 async def create_design(session: Any, settings: AlbumSettings, sleep: Sleep = asyncio.sleep) -> str:
     """Create the base design and poll until it completes. Returns the design id."""
     created = await call_tool(
@@ -404,7 +424,8 @@ async def create_design(session: Any, settings: AlbumSettings, sleep: Sleep = as
     token = created.get("continuation_token")
     wait = float(created.get("polling_policy", {}).get("wait_seconds", 8))
     if not job_id:
-        raise GenerationError("create_design", "Canva did not return a job id.")
+        logger.error("create-design returned no job id. Raw response: %.1000s", created)
+        raise _design_failure(created, "Canva did not return a job id.")
     started = time.monotonic()
     for _ in range(MAX_POLLS):
         await sleep(wait + 0.5)
@@ -418,7 +439,8 @@ async def create_design(session: Any, settings: AlbumSettings, sleep: Sleep = as
         wait = float(job.get("polling_policy", {}).get("wait_seconds", wait))
         status = str(job.get("status", "")).lower()
         if status == "failed":
-            raise GenerationError("create_design", "Canva could not create the design.")
+            logger.error("Design job failed. Raw response: %.1000s", job)
+            raise _design_failure(job, "Canva could not create the design.")
         if status == "completed":
             design_id = job.get("design", {}).get("id")
             if not design_id:
@@ -636,6 +658,200 @@ def find_placeholder_locators(page_data: Any) -> list[str]:
 
 
 # --------------------------------------------------------------------------------------
+# Template slots (pure)
+# --------------------------------------------------------------------------------------
+
+# `type` values that mark an element as a photo frame whose image we can swap with update_fill.
+# The real read-design element shape is still to be confirmed live; this stays deliberately loose.
+IMAGE_ELEMENT_TYPES = frozenset({"image", "photo", "picture", "media", "frame", "image_frame"})
+IMAGE_FILL_TYPES = frozenset({"image", "photo", "picture"})
+ROW_TOLERANCE = 0.5  # slots whose tops differ by less than this share of their height form a row
+
+
+@dataclass(frozen=True, slots=True)
+class TemplateElement:
+    """An element already on a template page, with its position in pixels."""
+
+    page_index: int  # one-based, as edit-design expects
+    page_id: str
+    locator_id: str
+    top: float = 0.0
+    left: float = 0.0
+    width: float = 0.0
+    height: float = 0.0
+    text: str = ""
+    font_size: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class TemplatePlan:
+    """How approved photos map onto the image slots a template already has."""
+
+    pairs: tuple[tuple[TemplateElement, ApprovedPhoto], ...]
+    unused_slots: tuple[TemplateElement, ...]
+    overflow_pages: tuple[PageLayout, ...]
+    title: TemplateElement | None
+    emptied_pages: tuple[int, ...]  # unused trailing photo pages, whose elements get deleted
+
+
+def _geometry(node: dict[str, Any]) -> tuple[float, float, float, float]:
+    """(top, left, width, height) read from the node itself or a nested position block."""
+    sources = [node] + [
+        node[key]
+        for key in ("position", "dimensions", "bounds", "rect", "geometry")
+        if isinstance(node.get(key), dict)
+    ]
+
+    def pick(*names: str) -> float:
+        for source in sources:
+            for name in names:
+                value = source.get(name)
+                if isinstance(value, int | float) and not isinstance(value, bool):
+                    return float(value)
+        return 0.0
+
+    return pick("top", "y"), pick("left", "x"), pick("width"), pick("height")
+
+
+def _element_type(node: dict[str, Any]) -> str:
+    return str(node.get("type") or node.get("element_type") or "").lower()
+
+
+def _is_image_slot(node: dict[str, Any]) -> bool:
+    kind = _element_type(node)
+    if "text" in kind or "video" in kind:
+        return False
+    fill = node.get("fill")
+    fill_type = str(fill.get("type", "")).lower() if isinstance(fill, dict) else ""
+    return kind in IMAGE_ELEMENT_TYPES or fill_type in IMAGE_FILL_TYPES
+
+
+def _is_text(node: dict[str, Any]) -> bool:
+    return "text" in _element_type(node) and isinstance(node.get("text"), str)
+
+
+def _page_ids(info: DesignInfo) -> list[str]:
+    return [page.id for page in info.pages]
+
+
+def find_template_elements(
+    info: DesignInfo,
+) -> tuple[list[TemplateElement], list[TemplateElement]]:
+    """Image slots and text elements already on the design's pages, in document order."""
+    slots: list[TemplateElement] = []
+    texts: list[TemplateElement] = []
+    page_ids = _page_ids(info)
+    for number, page in enumerate(_pages_data(info), start=1):
+        page_id = page_ids[number - 1] if number <= len(page_ids) else ""
+        for node in _walk(page):
+            locator = node.get("locator_id")
+            if not isinstance(locator, str):
+                continue
+            top, left, width, height = _geometry(node)
+            if _is_image_slot(node):
+                slots.append(TemplateElement(number, page_id, locator, top, left, width, height))
+            elif _is_text(node):
+                font = node.get("font_size") or (node.get("formatting") or {}).get("font_size")
+                size = float(font) if isinstance(font, int | float) else 0.0
+                texts.append(
+                    TemplateElement(
+                        number, page_id, locator, top, left, width, height, node["text"], size
+                    )
+                )
+    return slots, texts
+
+
+def order_slots(
+    slots: Sequence[TemplateElement], direction: FlowDirection
+) -> list[TemplateElement]:
+    """Page by page, top to bottom, then right to left (RTL) or left to right (LTR) in a row."""
+    ordered: list[TemplateElement] = []
+    for page_index in sorted({slot.page_index for slot in slots}):
+        on_page = sorted(
+            (slot for slot in slots if slot.page_index == page_index),
+            key=lambda slot: (slot.top, slot.left),
+        )
+        rows: list[list[TemplateElement]] = []
+        for slot in on_page:
+            first = rows[-1][0] if rows else None
+            if first and slot.top - first.top <= max(first.height, slot.height) * ROW_TOLERANCE:
+                rows[-1].append(slot)
+            else:
+                rows.append([slot])
+        for row in rows:
+            row.sort(key=lambda slot: slot.left, reverse=direction is FlowDirection.RTL)
+            ordered.extend(row)
+    return ordered
+
+
+def pick_title_element(texts: Sequence[TemplateElement]) -> TemplateElement | None:
+    """The title on page 1: its largest text, or the topmost one when sizes are unknown."""
+    first_page = [text for text in texts if text.page_index == 1 and text.text.strip()]
+    if not first_page:
+        return None
+    return min(first_page, key=lambda text: (-text.font_size, text.top))
+
+
+def plan_template(
+    info: DesignInfo, approved: Sequence[ApprovedPhoto], settings: AlbumSettings
+) -> TemplatePlan | None:
+    """Map photos 1-to-1 onto existing image slots; None when the design has no image slots."""
+    found, texts = find_template_elements(info)
+    if not found:
+        kinds = sorted({_element_type(n) for p in _pages_data(info) for n in _walk(p)} - {""})
+        logger.info("No image slots on the base design; element types seen: %s", kinds)
+        return None
+    slots = order_slots(found, settings.direction)
+    pairs = tuple(zip(slots, approved, strict=False))
+    unused = tuple(slots[len(approved) :])
+
+    overflow_pages: tuple[PageLayout, ...] = ()
+    overflow = approved[len(slots) :]
+    if overflow:
+        first = info.pages[0]
+        # build_layout's first page is a title page, which the template already has.
+        overflow_pages = build_layout(overflow, settings, first.width, first.height).pages[1:]
+
+    emptied: tuple[int, ...] = ()
+    if unused:
+        last_used = max((slot.page_index for slot, _ in pairs), default=0)
+        emptied = tuple(
+            sorted({slot.page_index for slot in unused if slot.page_index > max(last_used, 1)})
+        )
+    return TemplatePlan(pairs, unused, overflow_pages, pick_title_element(texts), emptied)
+
+
+def build_template_fill_ops(
+    plan: TemplatePlan, asset_ids: dict[Path, str]
+) -> dict[int, list[dict[str, Any]]]:
+    """update_fill operations (swap the image inside an existing frame), keyed by page index."""
+    by_page: dict[int, list[dict[str, Any]]] = {}
+    for number, (slot, photo) in enumerate(plan.pairs, start=1):
+        alt = photo.caption.strip() or f"Photo {number}"
+        by_page.setdefault(slot.page_index, []).append(
+            {
+                "type": "update_fill",
+                "locator_id": slot.locator_id,
+                "asset_type": "image",
+                "asset_id": asset_ids[photo.path],
+                "alt_text": alt[:250],
+            }
+        )
+    return by_page
+
+
+def _top_level_locators(page: Any) -> list[str]:
+    elements = page.get("elements") if isinstance(page, dict) else None
+    if isinstance(elements, list):
+        return [
+            e["locator_id"]
+            for e in elements
+            if isinstance(e, dict) and isinstance(e.get("locator_id"), str)
+        ]
+    return find_placeholder_locators(page)
+
+
+# --------------------------------------------------------------------------------------
 # Edit run and orchestration
 # --------------------------------------------------------------------------------------
 
@@ -729,18 +945,9 @@ async def apply_layout(
             progress(index + 1, f"Laid out page {page.page_number} of {total}")
 
         # Phase 3: formatting by locator id, with graceful degradation.
-        with_text = await read_design(session, info.design_id, transaction_id=tx)
-        pages_data = _pages_data(with_text)
-        for index, page in enumerate(layout.pages):
-            slots = page_text_slots(page)
-            if not slots:
-                continue
-            locators = match_text_locators(
-                slots, pages_data[index] if index < len(pages_data) else {}
-            )
-            if any(loc is None for loc in locators):
-                warnings.append(f"Text formatting was skipped for part of page {page.page_number}.")
-            await _format_page(session, tx, page.page_number, slots, locators, color, warnings)
+        await _format_text_pages(
+            session, info, [(page.page_number, page) for page in layout.pages], color, warnings
+        )
 
         # Commit: its own call, with no operations.
         if on_progress is not None:
@@ -751,6 +958,188 @@ async def apply_layout(
     except ToolCallError as error:
         raise GenerationError("layout_pages", str(error)) from error
     return warnings
+
+
+async def apply_template(
+    session: Any,
+    info: DesignInfo,
+    plan: TemplatePlan,
+    settings: AlbumSettings,
+    asset_ids: dict[Path, str],
+    on_progress: ProgressCallback | None = None,
+) -> list[str]:
+    """Fill a template's existing image frames, then commit once. Returns non-fatal warnings."""
+    warnings: list[str] = []
+    tx = info.transaction_id
+    color = STYLE_SPECS[settings.style].text_color
+    template_pages = len(info.pages)
+    total = template_pages + len(plan.overflow_pages)
+    done = 0
+
+    def progress(message: str) -> None:
+        nonlocal done
+        done += 1
+        if on_progress is not None:
+            on_progress(GenerationProgress("layout_pages", min(done, total), total, message))
+
+    async def best_effort(
+        page_index: int, ops: list[dict[str, Any]], intent: str, failure: str
+    ) -> None:
+        try:
+            await _edit(session, tx, page_index, ops, "keep_open", intent)
+        except ToolCallError:
+            warnings.append(failure)
+
+    try:
+        # Phase 1: design title and any overflow pages. New page ids come from the draft state.
+        structure: list[dict[str, Any]] = [{"type": "update_title", "title": settings.name}]
+        first = info.pages[0]
+        for number, page in enumerate(plan.overflow_pages, start=template_pages + 1):
+            structure.append(
+                {
+                    "type": "add_page",
+                    "title": f"Page {number}",
+                    "width": first.width,
+                    "height": first.height,
+                    "background_color": page.background_color,
+                }
+            )
+        await _edit(session, tx, 1, structure, "keep_open", "Set the title and add pages")
+        draft = info
+        if plan.overflow_pages:
+            draft = await read_design(session, info.design_id, transaction_id=tx)
+            if len(draft.pages) < total:
+                raise GenerationError(
+                    "layout_pages",
+                    f"Expected {total} pages in the draft but found {len(draft.pages)}.",
+                )
+
+        # Phase 2: swap the photos into the template's own frames; frames are never deleted
+        # unless there are more frames than photos.
+        fills = build_template_fill_ops(plan, asset_ids)
+        for page_index in sorted(fills):
+            await _edit(
+                session,
+                tx,
+                page_index,
+                fills[page_index],
+                "keep_open",
+                f"Place photos on page {page_index}",
+            )
+            progress(f"Filled page {page_index} of {total}")
+
+        if plan.title is not None:
+            title = prepare_text(settings.name)
+            await _edit(
+                session,
+                tx,
+                1,
+                [{"type": "replace_text", "locator_id": plan.title.locator_id, "text": title}],
+                "keep_open",
+                "Put the album title on the first page",
+            )
+            if contains_hebrew(title):
+                await best_effort(
+                    1,
+                    [
+                        {
+                            "type": "format_text",
+                            "locator_id": plan.title.locator_id,
+                            "formatting": {"text_align": "end"},
+                        }
+                    ],
+                    "Align the Hebrew title",
+                    "The title alignment could not be set on page 1.",
+                )
+        else:
+            warnings.append(
+                "The template has no title text on page 1, so the album name was only set as "
+                "the design title."
+            )
+
+        # Unused frames on pages that do hold photos are deleted one batch per page.
+        for page_index in sorted({slot.page_index for slot in plan.unused_slots}):
+            if page_index in plan.emptied_pages:
+                continue
+            ops = [
+                {"type": "delete_element", "locator_id": slot.locator_id}
+                for slot in plan.unused_slots
+                if slot.page_index == page_index
+            ]
+            await best_effort(
+                page_index,
+                ops,
+                f"Remove unused photo frames on page {page_index}",
+                f"Some unused photo frames on page {page_index} could not be removed.",
+            )
+
+        # edit-design cannot delete pages, so unused trailing photo pages are emptied instead.
+        pages_data = _pages_data(info)
+        for page_index in plan.emptied_pages:
+            locators = _top_level_locators(pages_data[page_index - 1])
+            if locators:
+                await best_effort(
+                    page_index,
+                    [{"type": "delete_element", "locator_id": loc} for loc in locators],
+                    f"Empty unused page {page_index}",
+                    f"Unused template page {page_index} could not be emptied.",
+                )
+        if plan.emptied_pages:
+            numbers = ", ".join(str(n) for n in plan.emptied_pages)
+            warnings.append(
+                f"Canva cannot remove pages automatically, so unused template page(s) {numbers} "
+                "were emptied; delete them in Canva."
+            )
+
+        if any(photo.caption.strip() for _, photo in plan.pairs):
+            warnings.append(
+                "Captions were not added to the template's photo frames; "
+                "they are only placed on pages added after the template."
+            )
+
+        # Overflow photos continue on new pages laid out from scratch.
+        overflow_numbered: list[tuple[int, PageLayout]] = []
+        for offset, page in enumerate(plan.overflow_pages):
+            number = template_pages + offset + 1
+            overflow_numbered.append((number, page))
+            ops = build_content_ops(page, draft.pages[number - 1].id, asset_ids)
+            await _edit(
+                session, tx, number, ops, "keep_open", f"Place photos and text on page {number}"
+            )
+            progress(f"Laid out page {number} of {total}")
+        await _format_text_pages(session, info, overflow_numbered, color, warnings)
+
+        if on_progress is not None:
+            on_progress(GenerationProgress("commit", 0, 1, "Saving the album"))
+        await _edit(session, tx, None, [], "commit", "Save the finished album")
+        if on_progress is not None:
+            on_progress(GenerationProgress("commit", 1, 1, "Saved"))
+    except ToolCallError as error:
+        raise GenerationError("layout_pages", str(error)) from error
+    return warnings
+
+
+async def _format_text_pages(
+    session: Any,
+    info: DesignInfo,
+    pages: Sequence[tuple[int, PageLayout]],
+    color: str,
+    warnings: list[str],
+) -> None:
+    """Format the text elements we added to the given (page index, layout) pairs."""
+    with_text_pages = [(number, page) for number, page in pages if page_text_slots(page)]
+    if not with_text_pages:
+        return
+    with_text = await read_design(session, info.design_id, transaction_id=info.transaction_id)
+    pages_data = _pages_data(with_text)
+    for number, page in with_text_pages:
+        slots = page_text_slots(page)
+        locators = match_text_locators(
+            slots, pages_data[number - 1] if number <= len(pages_data) else {}
+        )
+        if any(loc is None for loc in locators):
+            warnings.append(f"Text formatting was skipped for part of page {number}.")
+        await _format_page(session, info.transaction_id, number, slots, locators, color, warnings)
 
 
 async def _format_page(
@@ -833,12 +1222,17 @@ async def run_generation(
     """Upload photos and create the design concurrently, then lay out and commit."""
     if not approved:
         raise GenerationError("upload_photos", "There are no approved photos to upload.", False)
-    if on_progress is not None:
+    if on_progress is not None and not settings.base_design_id:
         on_progress(GenerationProgress("create_design", 0, 1, "Creating the album design"))
     try:
         async with asyncio.TaskGroup() as group:
             uploads = group.create_task(_upload_all(session, http, approved, on_progress, sleep))
-            design = group.create_task(create_design(session, settings, sleep))
+            # A user-supplied base design skips create-design (and its AI credits) entirely.
+            design = group.create_task(
+                _use_base_design(settings.base_design_id)
+                if settings.base_design_id
+                else create_design(session, settings, sleep)
+            )
     except* ReconnectRequired as group_error:
         raise _leaf(group_error) from None
     except* GenerationError as group_error:
@@ -852,7 +1246,7 @@ async def run_generation(
         logger.error("Unexpected %s while creating the album.", type(first_error).__name__)
         raise GenerationError("create_design", "An unexpected error occurred.") from None
     asset_ids, design_id = uploads.result(), design.result()
-    if on_progress is not None:
+    if on_progress is not None and not settings.base_design_id:
         on_progress(GenerationProgress("create_design", 1, 1, "Design created"))
 
     try:
@@ -861,6 +1255,19 @@ async def run_generation(
         raise GenerationError("layout_pages", str(error)) from error
     if not info.transaction_id or not info.pages:
         raise GenerationError("layout_pages", "Canva did not open an editing transaction.")
+
+    plan = plan_template(info, approved, settings)
+    if plan is not None:
+        template_warnings = await apply_template(
+            session, info, plan, settings, asset_ids, on_progress
+        )
+        return GeneratedAlbum(
+            design_id=design_id,
+            edit_url=info.edit_url,
+            uploaded_count=len(asset_ids),
+            page_count=len(info.pages) + len(plan.overflow_pages),
+            warnings=tuple(template_warnings),
+        )
 
     warnings: list[str] = []
     size_warning = check_page_size(settings.album_size.aspect_ratio, info.pages[0])

@@ -30,7 +30,7 @@ Single project: `src/speak_canvas/`, `tests/` at the repository root (see plan.m
 - [X] T001 Add runtime dependencies with `uv add gradio pillow pillow-heif opencv-python-headless imagehash` and dev dependencies with `uv add --dev pytest pytest-asyncio mypy ruff` in pyproject.toml. Do NOT add `httpx2`; it is a transitive dependency of `mcp` and is imported directly.
 - [X] T002 [P] Configure tooling in pyproject.toml: `[tool.mypy] strict = true`, `[tool.ruff]`, `[tool.pytest.ini_options]` with `asyncio_mode = "auto"` and a `live` marker excluded from default runs (`addopts = "-m 'not live'"`).
 - [X] T003 [P] Create test scaffolding: `tests/unit/`, `tests/integration/`, `tests/live/` and `tests/conftest.py` with fixtures that generate images in a tmp folder (sharp noise image, Gaussian-blurred copy, near-duplicate copy with a small JPEG change, image with and without EXIF capture time, portrait/landscape/square sizes).
-- [ ] T004 [P] (README done; LICENSE blocked: the repo already has an Apache-2.0 LICENSE, waiting for your decision) Add an MIT `LICENSE` file at the repository root and a short "Getting started" section in README.md using `uv run speak-canvas` (spec FR-034).
+- [x] T004 [P] (done; keeping the existing Apache-2.0 `LICENSE` file) Provide the Apache-2.0 `LICENSE` file at the repository root and a short "Getting started" section in README.md using `uv run speak-canvas` (spec FR-034).
 - [X] T005 [P] Verify `.gitignore` lists `.canva_mcp_tokens.json` and `.env` (already present) and add `.cache/` as a safety net, in case thumbnails or other local caches are ever redirected into the repository.
 
 ---

@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Build the MVP specification for SpeakCanvas, an open-source (MIT) desktop web application that turns a local folder of photos into a chronologically ordered, styled Canva photo album. Users connect Canva with a one-click sign-in, scan a local folder, get automatic quality filtering and keeper recommendations, curate photos and configure the album (name, Hebrew/English captions, RTL/LTR flow, style, fonts, photos per page), and generate the album in Canva with a direct link to open it."
+**Input**: User description: "Build the MVP specification for SpeakCanvas, an open-source (Apache-2.0) desktop web application that turns a local folder of photos into a chronologically ordered, styled Canva photo album. Users connect Canva with a one-click sign-in, scan a local folder, get automatic quality filtering and keeper recommendations, curate photos and configure the album (name, Hebrew/English captions, RTL/LTR flow, style, fonts, photos per page), and generate the album in Canva with a direct link to open it."
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -162,7 +162,7 @@ With a Canva connection, a curated selection, and settings in place, the user st
 
 **Project**
 
-- **FR-034**: The product MUST be distributed as open-source software under the MIT license and run locally on the user's computer, used through a web browser interface.
+- **FR-034**: The product MUST be distributed as open-source software under the Apache-2.0 license and run locally on the user's computer, used through a web browser interface.
 
 **Look and Feel**
 

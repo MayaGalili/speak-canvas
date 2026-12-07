@@ -112,3 +112,14 @@ Return `GeneratedAlbum(design_id, edit_url, uploaded_count, page_count)`. The UI
 | Auth expiry | Raise `ReconnectRequired`; the UI keeps curation state |
 
 Logs MUST NOT contain tokens, authorization URL query strings, or upload URLs.
+
+## Template designs (base design with existing photo frames)
+
+When `read-design` shows image elements on the base design, they are filled instead of laying
+pages out from scratch: slots are ordered per page top to bottom, then right to left (RTL) or
+left to right (LTR); photos map to them in chronological order with `update_fill` (by
+`locator_id`; `insert_fill` would add a new element). Unused frames are removed with
+`delete_element`. The page 1 title is changed with `replace_text` (RLM prefix and
+`text_align="end"` for Hebrew). Extra photos continue on pages added with `add_page`. There is
+no operation to delete a page, so unused trailing photo pages are emptied and the user is told.
+**(to confirm)** live: the exact element shape (`type` value for photo frames, position keys).

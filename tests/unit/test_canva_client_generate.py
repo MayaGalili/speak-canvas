@@ -383,3 +383,16 @@ def test_prepare_upload_bytes_original_and_downscaled(image_factory: ImageFactor
     assert prepare_upload_bytes(path) == path.read_bytes()
     small = prepare_upload_bytes(path, cap=10)
     assert small != path.read_bytes() and small[:2] == b"\xff\xd8"
+
+
+async def test_base_design_skips_create_design() -> None:
+    session = FakeSession()
+    settings = AlbumSettings(
+        name="A", base_design_id="https://www.canva.com/design/DBASE12345/edit"
+    )
+    result = await generate(session, settings, photos(2))
+    assert not session.named("create-design")
+    assert not session.named("get-create-design-async-job")
+    assert session.named("read-design")[0]["design_id"] == "DBASE12345"
+    assert session.named("read-design")[0]["open_transaction"] is True
+    assert result.design_id == "DBASE12345"

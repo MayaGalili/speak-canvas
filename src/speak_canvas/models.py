@@ -6,6 +6,7 @@ specs/001-photo-album-builder/data-model.md.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -24,6 +25,44 @@ DEFAULT_FONT_SIZE = 18
 MIN_PHOTOS_PER_PAGE = 1
 MAX_PHOTOS_PER_PAGE = 3
 DEFAULT_PHOTOS_PER_PAGE = 2
+
+# Links that help the user get a base design without spending Canva AI credits.
+BASE_DESIGN_LINKS: tuple[tuple[str, str], ...] = (
+    (
+        "Create blank Square 21x21 cm canvas in Canva",
+        "https://www.canva.com/design/new?width=2480&height=2480&units=px",
+    ),
+    (
+        "Create blank Landscape A4 canvas in Canva",
+        "https://www.canva.com/design/new?width=3508&height=2480&units=px",
+    ),
+    (
+        "Browse Canva Photo Book templates",
+        "https://www.canva.com/templates/?query=photo+book",
+    ),
+)
+
+_DESIGN_ID_PATTERN = re.compile(r"D[A-Za-z0-9_-]{6,}")
+_DESIGN_URL_PATTERN = re.compile(r"canva\.com/design/(D[A-Za-z0-9_-]{6,})(?:[/?#]|$)")
+
+
+def parse_design_id(text: str | None) -> str | None:
+    """Extract a Canva design id from a bare id or a canva.com/design/<id>/... URL.
+
+    Returns None for blank input and raises ValueError for anything else unrecognized.
+    """
+    value = (text or "").strip()
+    if not value:
+        return None
+    if _DESIGN_ID_PATTERN.fullmatch(value):
+        return value
+    match = _DESIGN_URL_PATTERN.search(value)
+    if match:
+        return match.group(1)
+    raise ValueError(
+        "That does not look like a Canva design link or ID. Paste a link like "
+        "https://www.canva.com/design/D.../edit, or leave the field empty."
+    )
 
 
 class PhotoStatus(StrEnum):
@@ -190,8 +229,10 @@ class AlbumSettings:
     base_font_size: int = DEFAULT_FONT_SIZE
     photos_per_page: int = DEFAULT_PHOTOS_PER_PAGE
     album_size: AlbumSize = AlbumSize.SQUARE_21
+    base_design_id: str | None = None
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "base_design_id", parse_design_id(self.base_design_id))
         if not self.name.strip():
             raise ValueError("The album name is required.")
         if not MIN_FONT_SIZE <= self.base_font_size <= MAX_FONT_SIZE:
